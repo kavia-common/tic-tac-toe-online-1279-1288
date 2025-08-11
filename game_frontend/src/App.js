@@ -1,47 +1,126 @@
-import React, { useState, useEffect } from 'react';
-import logo from './logo.svg';
+import React, { useEffect, useMemo, useState } from 'react';
 import './App.css';
+import Board from './components/Board';
+import Controls from './components/Controls';
+import { calculateWinner, getAIMove, isDraw, PLAYERS } from './utils/game';
 
 // PUBLIC_INTERFACE
+/**
+ * App renders the Tic Tac Toe game UI and manages interaction logic.
+ * Layout:
+ * - Status/messages above the board
+ * - Board centered
+ * - Controls (restart, player selection) below
+ */
 function App() {
-  const [theme, setTheme] = useState('light');
+  /** Core game state management and UI composition. */
 
-  // Effect to apply theme to document element
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
+  // Game state
+  const [squares, setSquares] = useState(Array(9).fill(null));
+  const [xIsNext, setXIsNext] = useState(true);
+  const [mode, setMode] = useState('ai'); // 'ai' or 'human'
+
+  const winnerInfo = useMemo(() => calculateWinner(squares), [squares]);
+  const winner = winnerInfo ? winnerInfo.winner : null;
+  const winningLine = winnerInfo ? winnerInfo.line : null;
+  const draw = useMemo(() => isDraw(squares), [squares]);
+
+  const currentPlayer = xIsNext ? PLAYERS.X : PLAYERS.O;
+  const aiPlays = mode === 'ai' && currentPlayer === PLAYERS.O;
 
   // PUBLIC_INTERFACE
-  const toggleTheme = () => {
-    setTheme(prevTheme => prevTheme === 'light' ? 'dark' : 'light');
+  /**
+   * Handle a user clicking on a square.
+   * - Ignores clicks when a winner exists, square is occupied, or when it's the AI's turn
+   * @param {number} index - Index of the square clicked
+   */
+  const handleSquareClick = (index) => {
+    if (winner || squares[index] || aiPlays) return;
+
+    const next = squares.slice();
+    next[index] = currentPlayer;
+    setSquares(next);
+    setXIsNext(!xIsNext);
   };
 
+  // Trigger AI move when it's the AI's turn and game is ongoing.
+  useEffect(() => {
+    if (!aiPlays || winner || draw) return;
+
+    const timer = setTimeout(() => {
+      const move = getAIMove(squares, PLAYERS.O, PLAYERS.X);
+      if (move !== null && squares[move] === null) {
+        const next = squares.slice();
+        next[move] = PLAYERS.O;
+        setSquares(next);
+        setXIsNext(true);
+      }
+    }, 400); // small delay for UX
+
+    return () => clearTimeout(timer);
+  }, [aiPlays, draw, squares, winner]);
+
+  // PUBLIC_INTERFACE
+  /**
+   * Reset the game to initial state.
+   */
+  const handleRestart = () => {
+    setSquares(Array(9).fill(null));
+    setXIsNext(true);
+  };
+
+  // PUBLIC_INTERFACE
+  /**
+   * Handle mode change: reset game and switch between AI and Two Players.
+   * @param {React.ChangeEvent<HTMLSelectElement>} e
+   */
+  const handleModeChange = (e) => {
+    setMode(e.target.value);
+    // reset for a clean start in new mode
+    setSquares(Array(9).fill(null));
+    setXIsNext(true);
+  };
+
+  let statusText = '';
+  if (winner) {
+    statusText = `Winner: ${winner}`;
+  } else if (draw) {
+    statusText = "It's a draw!";
+  } else if (aiPlays) {
+    statusText = "O to move (AI)";
+  } else {
+    statusText = `${currentPlayer} to move`;
+  }
+
   return (
-    <div className="App">
-      <header className="App-header">
-        <button 
-          className="theme-toggle" 
-          onClick={toggleTheme}
-          aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+    <div className="app-root">
+      <main className="container">
+        <h1 className="title">Tic Tac Toe</h1>
+        <div
+          className={`status ${winner ? 'status-win' : draw ? 'status-draw' : ''}`}
+          role="status"
+          aria-live="polite"
         >
-          {theme === 'light' ? '🌙 Dark' : '☀️ Light'}
-        </button>
-        <img src={logo} className="App-logo" alt="logo" />
-        <p>
-          Edit <code>src/App.js</code> and save to reload.
-        </p>
-        <p>
-          Current theme: <strong>{theme}</strong>
-        </p>
-        <a
-          className="App-link"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Learn React
-        </a>
-      </header>
+          {statusText}
+        </div>
+        <Board
+          squares={squares}
+          onClick={handleSquareClick}
+          winningLine={winningLine}
+        />
+        <Controls
+          mode={mode}
+          onModeChange={handleModeChange}
+          onRestart={handleRestart}
+        />
+        <footer className="footer">
+          <span className="hint">
+            {mode === 'ai'
+              ? 'You are X. The AI plays O.'
+              : 'Two players mode: X and O alternate on the same device.'}
+          </span>
+        </footer>
+      </main>
     </div>
   );
 }
