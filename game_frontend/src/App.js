@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import './App.css';
 import Board from './components/Board';
 import Controls from './components/Controls';
+import Fireworks from './components/Fireworks';
 import { calculateWinner, getAIMove, isDraw, PLAYERS } from './utils/game';
 
 // PUBLIC_INTERFACE
@@ -19,6 +20,8 @@ function App() {
   const [squares, setSquares] = useState(Array(9).fill(null));
   const [xIsNext, setXIsNext] = useState(true);
   const [mode, setMode] = useState('ai'); // 'ai' or 'human'
+  const [showFireworks, setShowFireworks] = useState(false);
+  const [previousWinner, setPreviousWinner] = useState(null);
 
   const winnerInfo = useMemo(() => calculateWinner(squares), [squares]);
   const winner = winnerInfo ? winnerInfo.winner : null;
@@ -60,6 +63,21 @@ function App() {
     return () => clearTimeout(timer);
   }, [aiPlays, draw, squares, winner]);
 
+  // Trigger fireworks when a player wins
+  useEffect(() => {
+    if (winner && winner !== previousWinner) {
+      setPreviousWinner(winner);
+      // Small delay to let the winning line highlight appear first
+      const timer = setTimeout(() => {
+        setShowFireworks(true);
+      }, 300);
+      return () => clearTimeout(timer);
+    } else if (!winner && previousWinner) {
+      // Reset when game is restarted
+      setPreviousWinner(null);
+    }
+  }, [winner, previousWinner]);
+
   // PUBLIC_INTERFACE
   /**
    * Reset the game to initial state.
@@ -67,6 +85,16 @@ function App() {
   const handleRestart = () => {
     setSquares(Array(9).fill(null));
     setXIsNext(true);
+    setShowFireworks(false);
+    setPreviousWinner(null);
+  };
+
+  // PUBLIC_INTERFACE
+  /**
+   * Handle fireworks animation completion.
+   */
+  const handleFireworksComplete = () => {
+    setShowFireworks(false);
   };
 
   // PUBLIC_INTERFACE
@@ -121,6 +149,11 @@ function App() {
           </span>
         </footer>
       </main>
+      <Fireworks
+        show={showFireworks}
+        onComplete={handleFireworksComplete}
+        winner={winner}
+      />
     </div>
   );
 }
